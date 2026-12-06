@@ -48,19 +48,42 @@ class LocationService {
     return true;
   }
 
-  /// Get current high-accuracy position and reverse-geocoded address
+  /// Get a position as reliably as possible.
+  ///
+  /// A strict high-accuracy request often times out indoors, so this falls
+  /// back step by step: fresh GPS fix -> phone's last known position ->
+  /// quicker network (Wi-Fi / cell tower) fix.
+  static Future<Position> getBestPosition() async {
+    try {
+      return await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 20),
+        ),
+      );
+    } catch (e) {
+      debugPrint('High-accuracy GPS fix failed: $e');
+    }
+
+    final lastKnown = await Geolocator.getLastKnownPosition();
+    if (lastKnown != null) return lastKnown;
+
+    return Geolocator.getCurrentPosition(
+      locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.medium,
+        timeLimit: Duration(seconds: 15),
+      ),
+    );
+  }
+
+  /// Get current position and reverse-geocoded address
   Future<GeoLocationData> getCurrentLocation() async {
     final hasPermission = await checkAndRequestPermission();
     if (!hasPermission) {
       throw Exception('Location permissions are disabled or denied.');
     }
 
-    final position = await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.high,
-        distanceFilter: 10,
-      ),
-    );
+    final position = await getBestPosition();
 
     final address = await getAddressFromCoordinates(
       position.latitude,

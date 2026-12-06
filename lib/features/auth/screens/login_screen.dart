@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:geo_tag_camera/app/routes.dart';
 import 'package:geo_tag_camera/app/theme.dart';
 import 'package:geo_tag_camera/core/constants/app_constants.dart';
+import 'package:geo_tag_camera/core/constants/staff_directory.dart';
 import 'package:geo_tag_camera/core/widgets/app_logo.dart';
 import 'package:geo_tag_camera/features/auth/services/auth_service.dart';
 
@@ -15,37 +17,37 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _phoneController = TextEditingController(text: '98220 14820');
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
-  bool _isOtpMode = true;
-  bool _obscurePassword = true;
+  final _phoneController = TextEditingController();
   String _selectedLang = 'English';
+  String? _phoneError;
 
   @override
   void dispose() {
     _phoneController.dispose();
-    _emailController.dispose();
-    _passwordController.dispose();
     super.dispose();
   }
 
-  void _onSendOtp() {
+  Future<void> _onSendOtp() async {
     final authService = Provider.of<AuthService>(context, listen: false);
-    authService.devSwitchRole(UserRole.citizen);
-    Navigator.pushReplacementNamed(context, AppRoutes.citizenHome);
-  }
-
-  void _onPasswordLogin() async {
-    final authService = Provider.of<AuthService>(context, listen: false);
-    final user = await authService.login(
-      email: _emailController.text.trim().isEmpty
-          ? 'citizen@pcmc.gov.in'
-          : _emailController.text.trim(),
-      password: _passwordController.text.isEmpty ? 'password' : _passwordController.text,
-    );
-    if (!mounted || user == null) return;
-    _routeByUserRole(user.role);
+    setState(() => _phoneError = null);
+    try {
+      final autoVerified = await authService.sendOtp(_phoneController.text);
+      if (!mounted) return;
+      if (autoVerified) {
+        // Android read the SMS by itself — skip the OTP screen.
+        final registered = await authService.finishAutoVerification();
+        if (!mounted) return;
+        if (registered) {
+          Navigator.pushNamedAndRemoveUntil(context, AppRoutes.citizenHome, (_) => false);
+        } else {
+          Navigator.pushNamed(context, AppRoutes.register);
+        }
+        return;
+      }
+      Navigator.pushNamed(context, AppRoutes.otp);
+    } catch (e) {
+      if (mounted) setState(() => _phoneError = e.toString());
+    }
   }
 
   void _routeByUserRole(String role) {
@@ -215,7 +217,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               Icon(Icons.verified_user_outlined, size: 12, color: AppColors.success),
                               SizedBox(width: 4),
                               Text(
-                                'Instant Access',
+                                'OTP Secured',
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
@@ -234,7 +236,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    if (_isOtpMode) ...[
+                    ...[
                       const Text(
                         'Enter 10-Digit Mobile Number *',
                         style: TextStyle(
@@ -247,7 +249,13 @@ class _LoginScreenState extends State<LoginScreen> {
                       TextFormField(
                         controller: _phoneController,
                         keyboardType: TextInputType.phone,
+                        maxLength: 10,
+                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                        onFieldSubmitted: (_) => _onSendOtp(),
                         decoration: InputDecoration(
+                          counterText: '',
+                          errorText: _phoneError,
+                          errorMaxLines: 3,
                           prefixIcon: const Padding(
                             padding: EdgeInsets.symmetric(horizontal: 12, vertical: 14),
                             child: Text(
@@ -259,7 +267,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                             ),
                           ),
-                          hintText: '98220 14820',
+                          hintText: '10-digit mobile number',
                           fillColor: AppColors.surfaceVariant,
                         ),
                       ),
@@ -279,11 +287,14 @@ class _LoginScreenState extends State<LoginScreen> {
                       const SizedBox(height: 18),
                       SizedBox(
                         width: double.infinity,
-                        height: 52,
+                        height: 56,
                         child: ElevatedButton.icon(
-                          onPressed: _onSendOtp,
-                          icon: const Icon(Icons.arrow_forward_rounded, color: Colors.white),
+                          onPressed: context.watch<AuthService>().isLoading ? null : _onSendOtp,
+                          icon: context.watch<AuthService>().isLoading
+                              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                              : const Icon(Icons.arrow_forward_rounded, color: Colors.white),
                           label: const Column(
+                            mainAxisSize: MainAxisSize.min,
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Text(
@@ -298,66 +309,29 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.primary,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 4,
+                            ),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12),
                             ),
                           ),
                         ),
                       ),
-                    ] else ...[
-                      TextFormField(
-                        controller: _emailController,
-                        decoration: const InputDecoration(
-                          labelText: 'Email Address',
-                          prefixIcon: Icon(Icons.email_outlined),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _passwordController,
-                        obscureText: _obscurePassword,
-                        decoration: InputDecoration(
-                          labelText: 'Password',
-                          prefixIcon: const Icon(Icons.lock_outline),
-                          suffixIcon: IconButton(
-                            icon: Icon(
-                              _obscurePassword ? Icons.visibility_off : Icons.visibility,
-                            ),
-                            onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 50,
-                        child: ElevatedButton(
-                          onPressed: _onPasswordLogin,
-                          child: const Text('Sign In with Password'),
-                        ),
-                      ),
                     ],
 
-                    const SizedBox(height: 16),
-
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 8,
-                      runSpacing: 4,
+                    const SizedBox(height: 14),
+                    const Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        TextButton.icon(
-                          onPressed: () => setState(() => _isOtpMode = !_isOtpMode),
-                          icon: Icon(
-                            _isOtpMode ? Icons.password : Icons.phone_android,
-                            size: 16,
+                        Icon(Icons.info_outline, size: 16, color: AppColors.onSurfaceVariant),
+                        SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'New here? Just verify your number — you will be asked for your details after the OTP.',
+                            style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant),
                           ),
-                          label: Text(_isOtpMode ? 'Login with Password' : 'Use Mobile OTP'),
-                        ),
-                        TextButton.icon(
-                          onPressed: () => Navigator.pushNamed(context, AppRoutes.register),
-                          icon: const Icon(Icons.person_add_outlined, size: 16),
-                          label: const Text('Register Citizen'),
                         ),
                       ],
                     ),
@@ -448,6 +422,60 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  void _showStaffPicker(BuildContext ctx) {
+    showModalBottomSheet(
+      context: ctx,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.75,
+        maxChildSize: 0.95,
+        builder: (_, scroll) => ListView(
+          controller: scroll,
+          padding: const EdgeInsets.all(20),
+          children: [
+            const Text(
+              'Select Your Profile',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.primary),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Department in-charges (demo accounts)',
+              style: TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant),
+            ),
+            for (final dept in StaffDirectory.departments) ...[
+              Padding(
+                padding: const EdgeInsets.only(top: 16, bottom: 4),
+                child: Text(
+                  dept.toUpperCase(),
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.onSurfaceVariant, letterSpacing: 0.6),
+                ),
+              ),
+              for (final s in StaffDirectory.forDepartment(dept))
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: CircleAvatar(
+                    backgroundColor: AppColors.primary.withValues(alpha: 0.1),
+                    child: Text(s.name[0], style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w700)),
+                  ),
+                  title: Text(s.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text('${s.designation} • ${s.id}'),
+                  onTap: () {
+                    Navigator.pop(sheetCtx);
+                    Provider.of<AuthService>(context, listen: false).loginAsStaff(s);
+                    Navigator.pushReplacementNamed(context, AppRoutes.workerHome);
+                  },
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   void _showEmployeeModal(BuildContext ctx) {
     showModalBottomSheet(
       context: ctx,
@@ -483,11 +511,11 @@ class _LoginScreenState extends State<LoginScreen> {
               const Divider(),
               ListTile(
                 leading: const Icon(Icons.engineering_outlined, color: AppColors.primary),
-                title: const Text('Field Officer / Inspector Portal', style: TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: const Text('View dispatches & update resolution photos'),
+                title: const Text('Department In-charge Login', style: TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: const Text('Select your name to view assigned tasks'),
                 onTap: () {
                   Navigator.pop(context);
-                  _onDevRoleLogin(UserRole.worker);
+                  _showStaffPicker(ctx);
                 },
               ),
             ],

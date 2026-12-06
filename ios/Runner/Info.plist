@@ -66,5 +66,15 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>The camera is used to capture geo-tagged photos of civic issues.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Your location is used to tag complaint photos with GPS coordinates and address.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>The microphone is used to record voice notes describing your complaint.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Geo-tagged complaint photos are saved to your photo library.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Access to your photo library lets you attach existing photos to a complaint.</string>
 </dict>
 </plist>

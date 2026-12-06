@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:geo_tag_camera/app/routes.dart';
 import 'package:geo_tag_camera/app/theme.dart';
 import 'package:geo_tag_camera/core/constants/app_constants.dart';
+import 'package:geo_tag_camera/core/services/location_service.dart';
 import 'package:geo_tag_camera/features/auth/services/auth_service.dart';
 import 'package:geo_tag_camera/features/ai/services/ai_orchestrator.dart';
 import 'package:geo_tag_camera/features/complaints/models/complaint_model.dart';
@@ -35,6 +36,48 @@ class _ComplaintFormScreenState extends State<ComplaintFormScreen> {
   bool _isSubmitting = false;
   String _aiProgressMessage = 'Analyzing complaint...';
 
+  double? _lat;
+  double? _lng;
+  String _address = 'Fetching location...';
+  bool _locating = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _lat = (widget.capturedData['latitude'] as num?)?.toDouble();
+    _lng = (widget.capturedData['longitude'] as num?)?.toDouble();
+    if (_lat != null && _lng != null) {
+      _address = widget.capturedData['address'] as String? ??
+          '${_lat!.toStringAsFixed(5)}, ${_lng!.toStringAsFixed(5)}';
+    } else {
+      // Camera could not lock GPS before the photo was taken: try again here.
+      _fetchLocation();
+    }
+  }
+
+  Future<void> _fetchLocation() async {
+    if (_locating) return;
+    setState(() {
+      _locating = true;
+      _address = 'Fetching location...';
+    });
+    try {
+      final data = await LocationService().getCurrentLocation();
+      if (!mounted) return;
+      setState(() {
+        _lat = data.latitude;
+        _lng = data.longitude;
+        _address = data.address;
+      });
+    } catch (e) {
+      debugPrint('Complaint form location error: $e');
+      if (!mounted) return;
+      setState(() => _address = 'Location unavailable — turn on GPS and tap retry');
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
+
   @override
   void dispose() {
     _titleController.dispose();
@@ -43,12 +86,25 @@ class _ComplaintFormScreenState extends State<ComplaintFormScreen> {
   }
 
   String get _imagePath => widget.capturedData['imagePath'] as String? ?? '';
-  double get _latitude => (widget.capturedData['latitude'] as num?)?.toDouble() ?? 0.0;
-  double get _longitude => (widget.capturedData['longitude'] as num?)?.toDouble() ?? 0.0;
-  String get _address => widget.capturedData['address'] as String? ?? 'Location captured';
+  double get _latitude => _lat ?? 0.0;
+  double get _longitude => _lng ?? 0.0;
 
   Future<void> _submitComplaint() async {
     if (!_formKey.currentState!.validate()) return;
+
+    if (_lat == null || _lng == null) {
+      await _fetchLocation();
+      if (!mounted) return;
+      if (_lat == null || _lng == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Location is required. Turn on GPS and try again.'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+        return;
+      }
+    }
 
     setState(() {
       _isSubmitting = true;
@@ -201,11 +257,28 @@ class _ComplaintFormScreenState extends State<ComplaintFormScreen> {
                                 color: Colors.black.withValues(alpha: 0.75),
                                 borderRadius: BorderRadius.circular(10),
                               ),
-                              child: Text(
-                                '📍 $_address',
-                                style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w500),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      '📍 $_address',
+                                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w500),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  if (_locating)
+                                    const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                    )
+                                  else if (_lat == null)
+                                    GestureDetector(
+                                      onTap: _fetchLocation,
+                                      child: const Icon(Icons.refresh_rounded, color: Colors.white, size: 20),
+                                    ),
+                                ],
                               ),
                             ),
                           ),

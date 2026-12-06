@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:geo_tag_camera/app/routes.dart';
 import 'package:geo_tag_camera/app/theme.dart';
 import 'package:geo_tag_camera/core/constants/app_constants.dart';
+import 'package:geo_tag_camera/core/constants/staff_directory.dart';
 import 'package:geo_tag_camera/core/widgets/custom_error_widget.dart';
 import 'package:geo_tag_camera/features/complaints/services/complaint_service.dart';
 import 'package:geo_tag_camera/features/complaints/widgets/complaint_card.dart';
@@ -21,78 +22,107 @@ class _AdminComplaintsScreenState extends State<AdminComplaintsScreen> {
   String _searchQuery = '';
 
   void _showAssignWorkerDialog(BuildContext context, String complaintId) {
-    final workerController = TextEditingController();
-    String selectedDept = Department.general;
+    final complaintService = Provider.of<ComplaintService>(context, listen: false);
+    final complaint = complaintService.complaints
+        .where((c) => c.complaintId == complaintId)
+        .firstOrNull;
+
+    // Pre-select the department the AI routed this complaint to.
+    String selectedDept = complaint?.assignment?.department ?? Department.general;
+    if (!StaffDirectory.departments.contains(selectedDept)) {
+      selectedDept = Department.general;
+    }
+    StaffMember? selectedStaff = StaffDirectory.byId(complaint?.assignment?.workerId) ??
+        StaffDirectory.forDepartment(selectedDept).firstOrNull;
 
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Row(
-          children: [
-            Icon(Icons.engineering_rounded, color: AppColors.primary),
-            SizedBox(width: 8),
-            Text('Assign Field Officer'),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Select Department', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-            const SizedBox(height: 6),
-            DropdownButtonFormField<String>(
-              value: selectedDept,
-              items: [
-                Department.general,
-                Department.sanitation,
-                Department.road,
-                Department.water,
-                Department.electricity,
-                Department.drainage,
-              ].map((d) => DropdownMenuItem(value: d, child: Text(d))).toList(),
-              onChanged: (val) {
-                if (val != null) selectedDept = val;
-              },
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          final staffInDept = StaffDirectory.forDepartment(selectedDept);
+          return AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: const Row(
+              children: [
+                Icon(Icons.engineering_rounded, color: AppColors.primary),
+                SizedBox(width: 8),
+                Expanded(child: Text('Assign In-charge')),
+              ],
             ),
-            const SizedBox(height: 16),
-            const Text('Officer Name / ID', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-            const SizedBox(height: 6),
-            TextField(
-              controller: workerController,
-              decoration: const InputDecoration(
-                hintText: 'e.g. Officer Rajesh (WRK-102)',
-                prefixIcon: Icon(Icons.person_outline),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Department', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                  const SizedBox(height: 6),
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedDept,
+                    isExpanded: true,
+                    items: StaffDirectory.departments
+                        .map((d) => DropdownMenuItem(value: d, child: Text(d, overflow: TextOverflow.ellipsis)))
+                        .toList(),
+                    onChanged: (val) {
+                      if (val == null) return;
+                      setDialogState(() {
+                        selectedDept = val;
+                        selectedStaff = StaffDirectory.forDepartment(val).firstOrNull;
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  const Text('Department In-charge', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                  const SizedBox(height: 6),
+                  RadioGroup<String>(
+                    groupValue: selectedStaff?.id,
+                    onChanged: (id) => setDialogState(() => selectedStaff = StaffDirectory.byId(id)),
+                    child: Column(
+                      children: staffInDept
+                          .map(
+                            (s) => RadioListTile<String>(
+                              value: s.id,
+                              contentPadding: EdgeInsets.zero,
+                              dense: true,
+                              title: Text(s.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                              subtitle: Text('${s.designation} • ${s.id}\n📞 ${s.phone}'),
+                              isThreeLine: true,
+                            ),
+                          )
+                          .toList(),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              if (workerController.text.trim().isEmpty) return;
-              final complaintService = Provider.of<ComplaintService>(context, listen: false);
-              await complaintService.assignWorker(
-                complaintId: complaintId,
-                department: selectedDept,
-                workerId: 'wrk_${DateTime.now().millisecondsSinceEpoch}',
-                workerName: workerController.text.trim(),
-                assignedBy: 'Admin',
-              );
-              if (ctx.mounted) Navigator.pop(ctx);
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Field officer assigned successfully!')),
-                );
-              }
-            },
-            child: const Text('Assign Officer'),
-          ),
-        ],
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                onPressed: selectedStaff == null
+                    ? null
+                    : () async {
+                        final staff = selectedStaff!;
+                        await complaintService.assignWorker(
+                          complaintId: complaintId,
+                          department: selectedDept,
+                          workerId: staff.id,
+                          workerName: staff.name,
+                          assignedBy: 'Admin',
+                        );
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Assigned to ${staff.name} (${staff.department})')),
+                          );
+                        }
+                      },
+                child: const Text('Assign'),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

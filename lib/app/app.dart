@@ -7,6 +7,7 @@ import 'package:geo_tag_camera/features/auth/services/auth_service.dart';
 import 'package:geo_tag_camera/features/auth/screens/splash_screen.dart';
 import 'package:geo_tag_camera/features/auth/screens/login_screen.dart';
 import 'package:geo_tag_camera/features/auth/screens/register_screen.dart';
+import 'package:geo_tag_camera/features/auth/screens/otp_screen.dart';
 import 'package:geo_tag_camera/features/citizen/screens/citizen_home_screen.dart';
 import 'package:geo_tag_camera/features/citizen/screens/citizen_profile_screen.dart';
 import 'package:geo_tag_camera/features/camera/screens/geo_tag_camera_screen.dart';
@@ -61,6 +62,9 @@ Route<dynamic> _generateRoute(
 
     case AppRoutes.login:
       return _slideRoute(const LoginScreen(), settings);
+
+    case AppRoutes.otp:
+      return _slideRoute(const OtpScreen(), settings);
 
     case AppRoutes.register:
       return _slideRoute(const RegisterScreen(), settings);

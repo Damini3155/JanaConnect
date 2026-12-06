@@ -43,12 +43,27 @@ class DefaultFirebaseOptions {
     storageBucket: 'your-municipal-app-id.appspot.com',
   );
 
+  /// Values below come from android/app/google-services.json
+  /// (project geotagcamera-21dd7). Only the API key is missing: paste the
+  /// "current_key" from a freshly downloaded google-services.json, or pass
+  /// --dart-define=FIREBASE_API_KEY=... when building.
+  static const String androidApiKey = String.fromEnvironment(
+    'FIREBASE_API_KEY',
+    defaultValue: 'YOUR_ANDROID_API_KEY',
+  );
+
+  /// True once a real API key is present; otherwise the app runs in demo mode.
+  static bool get isConfigured {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
+    return !androidApiKey.startsWith('YOUR_');
+  }
+
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'YOUR_ANDROID_API_KEY',
-    appId: 'YOUR_ANDROID_APP_ID',
-    messagingSenderId: 'YOUR_SENDER_ID',
-    projectId: 'your-municipal-app-id',
-    storageBucket: 'your-municipal-app-id.appspot.com',
+    apiKey: androidApiKey,
+    appId: '1:258973075015:android:1265260c6379498d32d362',
+    messagingSenderId: '258973075015',
+    projectId: 'geotagcamera-21dd7',
+    storageBucket: 'geotagcamera-21dd7.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(

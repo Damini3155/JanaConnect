@@ -4,6 +4,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:geo_tag_camera/app/routes.dart';
 import 'package:geo_tag_camera/app/theme.dart';
+import 'package:geo_tag_camera/core/services/location_service.dart';
 import 'package:geo_tag_camera/features/camera/widgets/geo_tag_overlay.dart';
 import 'package:geo_tag_camera/features/camera/widgets/camera_controls.dart';
 import 'package:geo_tag_camera/features/camera/widgets/gps_status_badge.dart';
@@ -99,12 +100,7 @@ class _GeoTagCameraScreenState extends State<GeoTagCameraScreen> {
         return;
       }
 
-      final position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 15),
-        ),
-      );
+      final position = await LocationService.getBestPosition();
 
       _latitude = position.latitude;
       _longitude = position.longitude;
@@ -189,30 +185,28 @@ class _GeoTagCameraScreenState extends State<GeoTagCameraScreen> {
   }
 
   Future<void> _getAddress(double lat, double lng) async {
+    final coords = '${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}';
+    String address = coords;
     try {
       final geocoding = Geocoding();
       final placemarks = await geocoding.placemarkFromCoordinates(lat, lng);
 
       if (placemarks.isNotEmpty) {
         final place = placemarks.first;
-        if (!mounted) return;
-        setState(() {
-          _address = [
-            place.subLocality,
-            place.locality,
-            place.administrativeArea,
-          ].where((s) => s != null && s.isNotEmpty).join(', ');
-
-          if (_address.isEmpty) {
-            _address = '${lat.toStringAsFixed(4)}, ${lng.toStringAsFixed(4)}';
-          }
-        });
+        final joined = [
+          place.street,
+          place.subLocality,
+          place.locality,
+          place.administrativeArea,
+          place.postalCode,
+        ].where((s) => s != null && s.trim().isNotEmpty).join(', ');
+        if (joined.isNotEmpty) address = joined;
       }
     } catch (e) {
       debugPrint('Geocoding Error: $e');
-      if (!mounted) return;
-      setState(() => _address = 'Address not available');
     }
+    if (!mounted) return;
+    setState(() => _address = address);
   }
 
   Future<void> _capturePhoto() async {

@@ -278,6 +278,61 @@ class ComplaintDetailScreen extends StatelessWidget {
                   ),
 
                   const SizedBox(height: 24),
+
+                  // Assigned in-charge
+                  if (complaint.assignment?.workerName != null) ...[
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppColors.outline),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.engineering_rounded, color: AppColors.primary),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Assigned to ${complaint.assignment!.workerName}\n${complaint.assignment!.department}',
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                  ],
+
+                  // Completion proof uploaded by the in-charge
+                  if (complaint.resolution?.afterImage != null) ...[
+                    const Text(
+                      'Work Completed — Photo Proof',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.onSurface),
+                    ),
+                    const SizedBox(height: 12),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: Image.file(
+                        File(complaint.resolution!.afterImage!),
+                        width: double.infinity,
+                        height: 220,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const SizedBox(
+                          height: 80,
+                          child: Center(child: Text('Photo not available on this device')),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Closed by ${complaint.resolution!.resolvedBy ?? 'in-charge'}'
+                      '${complaint.resolution!.resolutionNotes != null ? ' • ${complaint.resolution!.resolutionNotes}' : ''}',
+                      style: const TextStyle(fontSize: 13, color: AppColors.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: 24),
+                  ],
                 ],
               ),
             ),

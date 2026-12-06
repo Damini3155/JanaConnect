@@ -49,10 +49,15 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   Future<void> _checkAuthAndNavigate() async {
-    await Future.delayed(const Duration(milliseconds: 2000));
-    if (!mounted) return;
-
     final authService = Provider.of<AuthService>(context, listen: false);
+    // Restore a previous login while the splash animation plays.
+    await Future.wait([
+      authService
+          .restoreSession()
+          .timeout(const Duration(seconds: 3), onTimeout: () {}),
+      Future.delayed(const Duration(milliseconds: 2000)),
+    ]);
+    if (!mounted) return;
 
     if (authService.isAuthenticated && authService.currentUser != null) {
       final role = authService.currentUser!.role;
