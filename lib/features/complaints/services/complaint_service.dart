@@ -1,4 +1,9 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:geo_tag_camera/core/constants/app_constants.dart';
 import 'package:geo_tag_camera/features/complaints/models/complaint_model.dart';
 
@@ -8,6 +13,48 @@ import 'package:geo_tag_camera/features/complaints/models/complaint_model.dart';
 class ComplaintService extends ChangeNotifier {
   final List<ComplaintModel> _complaints = [];
   bool _isLoading = false;
+  late final Future<void> ready;
+
+  ComplaintService() {
+    ready = _loadFromDisk();
+  }
+
+  // ── Persistence: complaints are saved on the device so they survive
+  //    closing and reopening the app. ─────────────────────────────────────
+  Future<File> _storeFile() async {
+    final dir = await getApplicationDocumentsDirectory();
+    return File(p.join(dir.path, 'complaints', 'complaints.json'));
+  }
+
+  Future<void> _loadFromDisk() async {
+    try {
+      final file = await _storeFile();
+      if (!await file.exists()) return;
+      final list = jsonDecode(await file.readAsString()) as List<dynamic>;
+      _complaints
+        ..clear()
+        ..addAll(list.map((m) {
+          final map = Map<String, dynamic>.from(m as Map);
+          return ComplaintModel.fromMap(map, map['complaintId'] as String);
+        }));
+      _complaints.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      notifyListeners();
+    } catch (e) {
+      debugPrint('ComplaintService: could not load saved complaints: $e');
+    }
+  }
+
+  Future<void> _saveToDisk() async {
+    try {
+      final file = await _storeFile();
+      await file.parent.create(recursive: true);
+      final tmp = File('${file.path}.tmp');
+      await tmp.writeAsString(jsonEncode(_complaints.map((c) => c.toMap()).toList()));
+      await tmp.rename(file.path); // atomic replace: no half-written file
+    } catch (e) {
+      debugPrint('ComplaintService: could not save complaints: $e');
+    }
+  }
 
   List<ComplaintModel> get complaints => List.unmodifiable(_complaints);
   bool get isLoading => _isLoading;
@@ -18,6 +65,7 @@ class ComplaintService extends ChangeNotifier {
     await Future.delayed(const Duration(milliseconds: 800));
 
     _complaints.insert(0, complaint);
+    await _saveToDisk();
 
     _setLoading(false);
     notifyListeners();
@@ -70,6 +118,7 @@ class ComplaintService extends ChangeNotifier {
         updatedAt: DateTime.now(),
       );
       notifyListeners();
+      await _saveToDisk();
     }
   }
 
@@ -108,6 +157,7 @@ class ComplaintService extends ChangeNotifier {
         updatedAt: DateTime.now(),
       );
       notifyListeners();
+      await _saveToDisk();
     }
   }
 
@@ -145,6 +195,7 @@ class ComplaintService extends ChangeNotifier {
         updatedAt: DateTime.now(),
       );
       notifyListeners();
+      await _saveToDisk();
     }
   }
 

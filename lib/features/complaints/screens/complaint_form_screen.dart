@@ -1,5 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:geo_tag_camera/app/routes.dart';
 import 'package:geo_tag_camera/app/theme.dart';
@@ -128,6 +130,20 @@ class _ComplaintFormScreenState extends State<ComplaintFormScreen> {
     final now = DateTime.now();
     final complaintId = 'CMP${now.millisecondsSinceEpoch.toString().substring(5)}';
 
+    // Camera photos live in a temp cache Android may clear: keep a permanent copy.
+    String photoPath = _imagePath;
+    if (photoPath.isNotEmpty) {
+      try {
+        final dir = await getApplicationDocumentsDirectory();
+        final saveDir = Directory(p.join(dir.path, 'complaint_photos'));
+        await saveDir.create(recursive: true);
+        photoPath = (await File(_imagePath).copy(p.join(saveDir.path, '$complaintId.jpg'))).path;
+      } catch (e) {
+        debugPrint('Could not store complaint photo permanently: $e');
+      }
+    }
+    if (!mounted) return;
+
     final complaint = ComplaintModel(
       complaintId: complaintId,
       userId: user?.uid ?? 'anon_user',
@@ -143,8 +159,8 @@ class _ComplaintFormScreenState extends State<ComplaintFormScreen> {
         address: _address,
       ),
       images: ComplaintImages(
-        originalUrl: _imagePath,
-        geoTaggedUrl: _imagePath,
+        originalUrl: photoPath,
+        geoTaggedUrl: photoPath,
       ),
       aiAnalysis: aiResult,
       assignment: ComplaintAssignment(

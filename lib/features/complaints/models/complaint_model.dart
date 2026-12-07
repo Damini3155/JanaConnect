@@ -238,6 +238,7 @@ class ComplaintModel {
       if (aiAnalysis != null) 'aiAnalysis': aiAnalysis!.toMap(),
       if (assignment != null) 'assignment': assignment!.toMap(),
       if (resolution != null) 'resolution': resolution!.toMap(),
+      if (audioPath != null) 'audioPath': audioPath,
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
     };
@@ -268,6 +269,7 @@ class ComplaintModel {
       resolution: map['resolution'] != null
           ? ComplaintResolution.fromMap(map['resolution'] as Map<String, dynamic>)
           : null,
+      audioPath: map['audioPath'] as String?,
       createdAt: map['createdAt'] != null
           ? DateTime.tryParse(map['createdAt'] as String) ?? DateTime.now()
           : DateTime.now(),

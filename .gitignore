@@ -63,3 +63,6 @@ key.properties
 android/build/
 android/.gradle/
 android/app/build/
+
+# Built APKs for sharing
+*.apk
