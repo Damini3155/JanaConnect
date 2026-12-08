@@ -33,7 +33,8 @@ class _ComplaintFormScreenState extends State<ComplaintFormScreen> {
   final _descriptionController = TextEditingController();
   final AIOrchestrator _aiOrchestrator = AIOrchestrator();
 
-  String _selectedCategory = ComplaintCategory.garbageWaste;
+  /// What the citizen thinks the issue is. 'Other' = let the AI decide.
+  String _selectedCategory = ComplaintCategory.other;
   String? _recordedAudioPath;
   bool _isSubmitting = false;
   String _aiProgressMessage = 'Analyzing complaint...';
@@ -117,13 +118,17 @@ class _ComplaintFormScreenState extends State<ComplaintFormScreen> {
     final complaintService = Provider.of<ComplaintService>(context, listen: false);
     final user = authService.currentUser;
 
-    final aiResult = await _aiOrchestrator.analyzeComplaint(
+    await complaintService.ready;
+    final analysis = await _aiOrchestrator.analyzeComplaint(
       imagePath: _imagePath,
       description: _descriptionController.text.trim(),
+      citizenCategory: _selectedCategory,
       latitude: _latitude,
       longitude: _longitude,
-      existingComplaints: complaintService.complaints,
+      masters: complaintService.masters,
+      complaintsById: complaintService.complaintsById,
     );
+    final aiResult = analysis.ai;
 
     if (!mounted) return;
 
@@ -169,9 +174,13 @@ class _ComplaintFormScreenState extends State<ComplaintFormScreen> {
       audioPath: _recordedAudioPath,
       createdAt: now,
       updatedAt: now,
+      imageHash: analysis.imageHash,
+      classificationStatus: analysis.classificationStatus,
+      citizenCategory: _selectedCategory,
+      duplicateCandidate: analysis.duplicate,
     );
 
-    await complaintService.submitComplaint(complaint);
+    final saved = await complaintService.submitComplaint(complaint, by: user?.uid ?? 'citizen');
 
     if (!mounted) return;
     setState(() => _isSubmitting = false);
@@ -202,7 +211,18 @@ class _ComplaintFormScreenState extends State<ComplaintFormScreen> {
               ),
             ),
             const SizedBox(height: 12),
+            Text('• Category: ${ComplaintCategory.displayName(saved.category)}'
+                '${analysis.classificationStatus == ClassificationStatus.needsReview ? ' (to be verified by staff)' : ''}'),
+            if (aiResult.pothole != null)
+              Text(aiResult.pothole!.detected
+                  ? '• AI detected ${aiResult.pothole!.totalPotholes} pothole(s) • severity ${aiResult.pothole!.overallSeverity}'
+                  : '• AI: no pothole detected in the photo'),
             Text('• Department: ${aiResult.recommendedDepartment}'),
+            if (saved.isPendingReview)
+              Text('• A similar report already exists nearby (${saved.duplicateCandidate?.masterId}). '
+                  'Staff will verify and link your report to it.')
+            else if (saved.masterId != null)
+              Text('• Work request: ${saved.masterId}'),
             Text('• Location: $_address'),
             if (_recordedAudioPath != null)
               const Text('• Voice Note Attached ✓', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600)),
@@ -314,12 +334,12 @@ class _ComplaintFormScreenState extends State<ComplaintFormScreen> {
 
                     // Category Selector
                     const Text(
-                      'Issue Category *',
+                      'Issue Category (choose "Other" if unsure — AI will detect it)',
                       style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
                     ),
                     const SizedBox(height: 8),
                     DropdownButtonFormField<String>(
-                      value: _selectedCategory,
+                      initialValue: _selectedCategory,
                       decoration: const InputDecoration(
                         prefixIcon: Icon(Icons.category_outlined),
                       ),

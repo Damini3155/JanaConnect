@@ -28,6 +28,8 @@ class AppRoutes {
   static const String adminComplaints = '/admin/complaints';
   static const String complaintMap = '/admin/map';
   static const String analytics = '/admin/analytics';
+  static const String reviewQueue = '/admin/review';
+  static const String masterDetail = '/work/detail';
 
   // ─── Worker ───────────────────────────────────────────────────────────────
   static const String workerHome = '/worker/home';

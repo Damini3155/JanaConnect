@@ -16,19 +16,37 @@ class ApiConstants {
   /// TODO: Replace with your Google Maps API key from Google Cloud Console
   static const String googleMapsApiKey = 'YOUR_GOOGLE_MAPS_API_KEY_HERE';
 
+  // ── Pothole detection model (ml/pothole) ───────────────────────────────────
+  /// Base URL of the pothole inference API, e.g. http://192.168.1.20:8000.
+  /// Set at build time: flutter build apk --dart-define=POTHOLE_API_URL=http://<pc-ip>:8000
+  /// Empty = model not used; the app keeps its existing classification.
+  static const String potholeApiUrl = String.fromEnvironment('POTHOLE_API_URL', defaultValue: '');
+  static const Duration potholeApiTimeout = Duration(seconds: 25);
+
   // ── AI Prompts ─────────────────────────────────────────────────────────────
   static const String classificationPrompt = '''
-You are an AI assistant for a Municipal Complaint Management System.
-Analyze the provided image and complaint description, then classify the complaint.
+You classify civic complaints for a municipal corporation in India.
+Look at the photo first; use the citizen description as supporting evidence.
 
-Return a JSON response with exactly this structure:
-{
-  "category": "<one of: garbage_waste, road_damage, water_leakage, drainage_problem, streetlight, illegal_dumping, public_property, tree_environment, animal_related, other>",
-  "confidence": <float between 0.0 and 1.0>,
-  "description": "<brief 1-sentence explanation>"
-}
+Choose exactly ONE category from this list (use the id on the left):
+- road_damage: potholes, broken or cracked road surface, damaged footpath
+- garbage_waste: household garbage, overflowing bins, uncollected waste
+- illegal_dumping: construction debris, rubble or waste dumped on open land
+- streetlight: street light not working, broken lamp or pole
+- water_leakage: leaking or burst water pipe, tap, valve; water wastage
+- drainage_problem: blocked or overflowing drain, gutter, sewage, open manhole, waterlogging
+- public_property: damaged bench, bus stop, signboard, railing, public toilet
+- tree_environment: fallen tree or branch, pollution, burning
+- animal_related: stray dogs or cattle, dead animal
+- other: only if none of the above fits
 
-Only return valid JSON. No markdown, no extra text.
+Rules:
+- A hole or depression in a road is ALWAYS road_damage, even with water in it.
+- Be consistent: the same kind of scene must always get the same category.
+- confidence: your probability (0.0-1.0) that the category is correct.
+
+Return only JSON:
+{"category": "<id>", "confidence": <0.0-1.0>, "description": "<one sentence>"}
 ''';
 
   static const String priorityPrompt = '''

@@ -25,7 +25,7 @@ class AppConstants {
   static const Duration locationTimeout = Duration(seconds: 15);
 
   // AI Confidence threshold
-  static const double aiConfidenceThreshold = 0.6;
+  static const double aiConfidenceThreshold = 0.70;
 }
 
 /// Complaint status constants
@@ -69,7 +69,7 @@ class ComplaintStatus {
       case closed:
         return 'Resolved';
       case rejected:
-        return 'Needs Info';
+        return 'Rejected';
       default:
         return status;
     }
@@ -232,4 +232,38 @@ class Department {
         return general;
     }
   }
+}
+
+/// Whether an individual citizen submission is linked to a master complaint.
+class LinkStatus {
+  LinkStatus._();
+
+  /// Linked to a master complaint (new issue or verified duplicate).
+  static const String linked = 'linked';
+
+  /// Looks like a duplicate of an existing master: waiting for admin review.
+  static const String pendingReview = 'pending_review';
+}
+
+/// How far the AI category of a submission can be trusted.
+class ClassificationStatus {
+  ClassificationStatus._();
+
+  static const String accepted = 'accepted';
+  static const String needsReview = 'needs_review';
+  static const String corrected = 'corrected';
+}
+
+/// Duplicate detection thresholds (multi-signal scoring).
+class DuplicateRules {
+  DuplicateRules._();
+
+  /// Masters further than this are never considered the same issue.
+  static const double maxDistanceMeters = 100.0;
+
+  /// Combined score at or above which a submission is sent for review.
+  static const double suspectScore = 0.60;
+
+  /// Perceptual-hash Hamming distance at or below which photos look alike.
+  static const int similarImageBits = 12;
 }

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:geo_tag_camera/app/theme.dart';
 import 'package:geo_tag_camera/core/constants/app_constants.dart';
-import 'package:geo_tag_camera/features/complaints/models/complaint_model.dart';
 import 'package:geo_tag_camera/features/complaints/services/complaint_service.dart';
 import 'package:geo_tag_camera/features/complaints/widgets/status_timeline.dart';
 
@@ -18,29 +17,13 @@ class ComplaintTrackingScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final complaintService = Provider.of<ComplaintService>(context);
-    final complaintList = complaintService.complaints;
-
-    final complaint = complaintList.firstWhere(
-      (c) => c.complaintId == complaintId,
-      orElse: () => ComplaintModel(
-        complaintId: complaintId,
-        userId: 'demo',
-        citizenName: 'Citizen',
-        title: 'Road Pothole',
-        description: 'Pothole issue',
-        category: ComplaintCategory.roadDamage,
-        status: ComplaintStatus.inProgress,
-        priority: ComplaintPriority.high,
-        location: const ComplaintLocation(
-          latitude: 19.0760,
-          longitude: 72.8777,
-          address: 'Central Avenue',
-        ),
-        images: const ComplaintImages(originalUrl: '', geoTaggedUrl: ''),
-        createdAt: DateTime.now().subtract(const Duration(hours: 4)),
-        updatedAt: DateTime.now(),
-      ),
-    );
+    final complaint = complaintService.complaintById(complaintId);
+    if (complaint == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Track Complaint')),
+        body: const Center(child: Text('Complaint not found on this device.')),
+      );
+    }
 
     return Scaffold(
       backgroundColor: AppColors.background,

@@ -98,6 +98,32 @@ class AppTheme {
     }
   }
 
+  /// Distinct colour per issue category (map markers, charts).
+  static Color getCategoryColor(String category) {
+    switch (category) {
+      case ComplaintCategory.roadDamage:
+        return const Color(0xFF6D4C41);
+      case ComplaintCategory.garbageWaste:
+        return const Color(0xFF2E7D32);
+      case ComplaintCategory.illegalDumping:
+        return const Color(0xFF827717);
+      case ComplaintCategory.streetlight:
+        return const Color(0xFFF9A825);
+      case ComplaintCategory.waterLeakage:
+        return const Color(0xFF0277BD);
+      case ComplaintCategory.drainageProblem:
+        return const Color(0xFF00838F);
+      case ComplaintCategory.publicProperty:
+        return const Color(0xFF5E35B1);
+      case ComplaintCategory.treeEnvironment:
+        return const Color(0xFF558B2F);
+      case ComplaintCategory.animalRelated:
+        return const Color(0xFFD84315);
+      default:
+        return const Color(0xFF546E7A);
+    }
+  }
+
   static ThemeData get lightTheme {
     return ThemeData(
       useMaterial3: true,

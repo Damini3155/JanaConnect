@@ -1,4 +1,5 @@
 import 'package:geo_tag_camera/core/constants/app_constants.dart';
+import 'package:geo_tag_camera/features/ai/models/pothole_detection.dart';
 
 /// Nested complaint location object
 class ComplaintLocation {
@@ -69,6 +70,13 @@ class AIAnalysisResult {
   final bool isDuplicate;
   final String? linkedComplaintId;
 
+  /// Which classifier produced [category]: 'gemini', 'keywords', 'gemini+keywords',
+  /// 'pothole_model', ...
+  final String source;
+
+  /// Result of the YOLO pothole model, if the inference API was reachable.
+  final PotholeDetection? pothole;
+
   const AIAnalysisResult({
     required this.category,
     required this.confidence,
@@ -78,10 +86,14 @@ class AIAnalysisResult {
     required this.recommendedDepartment,
     this.isDuplicate = false,
     this.linkedComplaintId,
+    this.source = 'keywords',
+    this.pothole,
   });
 
   Map<String, dynamic> toMap() {
     return {
+      'source': source,
+      if (pothole != null) 'pothole': pothole!.toMap(),
       'category': category,
       'confidence': confidence,
       'priority': priority,
@@ -103,8 +115,50 @@ class AIAnalysisResult {
       recommendedDepartment: map['recommendedDepartment'] as String? ?? Department.general,
       isDuplicate: map['isDuplicate'] as bool? ?? false,
       linkedComplaintId: map['linkedComplaintId'] as String?,
+      source: map['source'] as String? ?? 'keywords',
+      pothole: map['pothole'] is Map
+          ? PotholeDetection.fromMap(Map<String, dynamic>.from(map['pothole'] as Map))
+          : null,
     );
   }
+}
+
+/// The best existing master complaint a new submission may duplicate,
+/// with the individual signals that produced [score] (0..1).
+class DuplicateCandidate {
+  final String masterId;
+  final double score;
+  final double distanceMeters;
+  final int? imageHashDistance; // null when either photo has no hash
+  final bool sameCategory;
+  final String reason;
+
+  const DuplicateCandidate({
+    required this.masterId,
+    required this.score,
+    required this.distanceMeters,
+    this.imageHashDistance,
+    required this.sameCategory,
+    required this.reason,
+  });
+
+  Map<String, dynamic> toMap() => {
+        'masterId': masterId,
+        'score': score,
+        'distanceMeters': distanceMeters,
+        'imageHashDistance': imageHashDistance,
+        'sameCategory': sameCategory,
+        'reason': reason,
+      };
+
+  factory DuplicateCandidate.fromMap(Map<String, dynamic> map) => DuplicateCandidate(
+        masterId: map['masterId'] as String? ?? '',
+        score: (map['score'] as num?)?.toDouble() ?? 0,
+        distanceMeters: (map['distanceMeters'] as num?)?.toDouble() ?? 0,
+        imageHashDistance: (map['imageHashDistance'] as num?)?.toInt(),
+        sameCategory: map['sameCategory'] as bool? ?? false,
+        reason: map['reason'] as String? ?? '',
+      );
 }
 
 /// Nested Worker Assignment object
@@ -204,6 +258,25 @@ class ComplaintModel {
   final DateTime createdAt;
   final DateTime updatedAt;
 
+  /// Master complaint (municipal work request) this submission belongs to.
+  /// Null while a suspected duplicate is waiting for admin review.
+  final String? masterId;
+
+  /// [LinkStatus.linked] or [LinkStatus.pendingReview].
+  final String linkStatus;
+
+  /// Set when duplicate detection found a likely matching master.
+  final DuplicateCandidate? duplicateCandidate;
+
+  /// 64-bit perceptual hash (dHash) of the photo, as 16 hex chars.
+  final String? imageHash;
+
+  /// [ClassificationStatus] of [category].
+  final String classificationStatus;
+
+  /// Category the citizen picked in the form (kept for review/audit).
+  final String? citizenCategory;
+
   const ComplaintModel({
     required this.complaintId,
     required this.userId,
@@ -221,7 +294,56 @@ class ComplaintModel {
     this.audioPath,
     required this.createdAt,
     required this.updatedAt,
+    this.masterId,
+    this.linkStatus = LinkStatus.linked,
+    this.duplicateCandidate,
+    this.imageHash,
+    this.classificationStatus = ClassificationStatus.accepted,
+    this.citizenCategory,
   });
+
+  bool get isPendingReview => linkStatus == LinkStatus.pendingReview;
+  bool get needsClassificationReview => classificationStatus == ClassificationStatus.needsReview;
+
+  ComplaintModel copyWith({
+    String? category,
+    String? status,
+    String? priority,
+    ComplaintAssignment? assignment,
+    ComplaintResolution? resolution,
+    DateTime? updatedAt,
+    String? masterId,
+    String? linkStatus,
+    DuplicateCandidate? duplicateCandidate,
+    bool clearDuplicateCandidate = false,
+    String? classificationStatus,
+  }) {
+    return ComplaintModel(
+      complaintId: complaintId,
+      userId: userId,
+      citizenName: citizenName,
+      title: title,
+      description: description,
+      category: category ?? this.category,
+      status: status ?? this.status,
+      priority: priority ?? this.priority,
+      location: location,
+      images: images,
+      aiAnalysis: aiAnalysis,
+      assignment: assignment ?? this.assignment,
+      resolution: resolution ?? this.resolution,
+      audioPath: audioPath,
+      createdAt: createdAt,
+      updatedAt: updatedAt ?? DateTime.now(),
+      masterId: masterId ?? this.masterId,
+      linkStatus: linkStatus ?? this.linkStatus,
+      duplicateCandidate:
+          clearDuplicateCandidate ? null : (duplicateCandidate ?? this.duplicateCandidate),
+      imageHash: imageHash,
+      classificationStatus: classificationStatus ?? this.classificationStatus,
+      citizenCategory: citizenCategory,
+    );
+  }
 
   Map<String, dynamic> toMap() {
     return {
@@ -239,6 +361,12 @@ class ComplaintModel {
       if (assignment != null) 'assignment': assignment!.toMap(),
       if (resolution != null) 'resolution': resolution!.toMap(),
       if (audioPath != null) 'audioPath': audioPath,
+      'masterId': masterId,
+      'linkStatus': linkStatus,
+      if (duplicateCandidate != null) 'duplicateCandidate': duplicateCandidate!.toMap(),
+      'imageHash': imageHash,
+      'classificationStatus': classificationStatus,
+      'citizenCategory': citizenCategory,
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
     };
@@ -270,6 +398,14 @@ class ComplaintModel {
           ? ComplaintResolution.fromMap(map['resolution'] as Map<String, dynamic>)
           : null,
       audioPath: map['audioPath'] as String?,
+      masterId: map['masterId'] as String?,
+      linkStatus: map['linkStatus'] as String? ?? LinkStatus.linked,
+      duplicateCandidate: map['duplicateCandidate'] != null
+          ? DuplicateCandidate.fromMap(Map<String, dynamic>.from(map['duplicateCandidate'] as Map))
+          : null,
+      imageHash: map['imageHash'] as String?,
+      classificationStatus: map['classificationStatus'] as String? ?? ClassificationStatus.accepted,
+      citizenCategory: map['citizenCategory'] as String?,
       createdAt: map['createdAt'] != null
           ? DateTime.tryParse(map['createdAt'] as String) ?? DateTime.now()
           : DateTime.now(),

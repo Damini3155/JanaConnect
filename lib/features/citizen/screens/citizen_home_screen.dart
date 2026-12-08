@@ -28,7 +28,8 @@ class CitizenHomeScreen extends StatelessWidget {
         actions: [
           IconButton(
             icon: const Icon(Icons.person_outline),
-            onPressed: () => Navigator.pushNamed(context, AppRoutes.citizenProfile),
+            onPressed: () =>
+                Navigator.pushNamed(context, AppRoutes.citizenProfile),
           ),
         ],
       ),
@@ -47,31 +48,46 @@ class CitizenHomeScreen extends StatelessWidget {
                     child: const Icon(Icons.person, color: AppColors.primary),
                   ),
                   const SizedBox(width: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Namaskar, ${currentUser?.name ?? "Citizen"} 👋',
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      const Row(
-                        children: [
-                          Icon(Icons.location_on, size: 12, color: AppColors.primary),
-                          SizedBox(width: 4),
-                          Text(
-                            'Ward 14 • Pimpri Chinchwad',
-                            style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Namaskar, ${currentUser?.name ?? "Citizen"} 👋',
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.onSurface,
                           ),
-                        ],
-                      ),
-                    ],
+                        ),
+                        const SizedBox(height: 2),
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.location_on,
+                              size: 12,
+                              color: AppColors.primary,
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                (currentUser?.address?.trim().isNotEmpty ??
+                                        false)
+                                    ? currentUser!.address!.trim()
+                                    : 'Pimpri Chinchwad Municipal Corporation',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.onSurfaceVariant,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                  const Spacer(),
                   IconButton(
                     icon: const Icon(Icons.notifications_none_rounded),
                     onPressed: () {},
@@ -83,7 +99,8 @@ class CitizenHomeScreen extends StatelessWidget {
 
               // Primary CTA - Report an Issue (Big Prominent Action)
               InkWell(
-                onTap: () => Navigator.pushNamed(context, AppRoutes.geoTagCamera),
+                onTap: () =>
+                    Navigator.pushNamed(context, AppRoutes.geoTagCamera),
                 borderRadius: BorderRadius.circular(20),
                 child: Container(
                   padding: const EdgeInsets.all(20),
@@ -109,7 +126,11 @@ class CitizenHomeScreen extends StatelessWidget {
                               color: Colors.white.withValues(alpha: 0.15),
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 28),
+                            child: const Icon(
+                              Icons.camera_alt_rounded,
+                              color: Colors.white,
+                              size: 28,
+                            ),
                           ),
                           const SizedBox(width: 12),
                           const Expanded(
@@ -128,14 +149,22 @@ class CitizenHomeScreen extends StatelessWidget {
                               color: Colors.white,
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(Icons.arrow_forward, color: AppColors.primary, size: 20),
+                            child: const Icon(
+                              Icons.arrow_forward,
+                              color: AppColors.primary,
+                              size: 20,
+                            ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 12),
                       const Text(
                         'Take a photo or speak to report road, garbage, or water issues',
-                        style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.3),
+                        style: TextStyle(
+                          color: Colors.white70,
+                          fontSize: 13,
+                          height: 1.3,
+                        ),
                       ),
                       const SizedBox(height: 12),
                       Row(
@@ -144,7 +173,11 @@ class CitizenHomeScreen extends StatelessWidget {
                           SizedBox(width: 4),
                           Text(
                             'Quick auto-location & instant department dispatch',
-                            style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ],
                       ),
@@ -160,7 +193,9 @@ class CitizenHomeScreen extends StatelessWidget {
                 onTap: () {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Voice complaint feature activated. Speak your issue clearly...'),
+                      content: Text(
+                        'Voice complaint feature activated. Speak your issue clearly...',
+                      ),
                     ),
                   );
                 },
@@ -170,7 +205,9 @@ class CitizenHomeScreen extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: AppColors.surface,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+                    border: Border.all(
+                      color: AppColors.primary.withValues(alpha: 0.2),
+                    ),
                   ),
                   child: Row(
                     children: [
@@ -180,7 +217,11 @@ class CitizenHomeScreen extends StatelessWidget {
                           color: AppColors.primary.withValues(alpha: 0.1),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.mic, color: AppColors.primary, size: 24),
+                        child: const Icon(
+                          Icons.mic,
+                          color: AppColors.primary,
+                          size: 24,
+                        ),
                       ),
                       const SizedBox(width: 14),
                       const Expanded(
@@ -198,7 +239,10 @@ class CitizenHomeScreen extends StatelessWidget {
                             SizedBox(height: 2),
                             Text(
                               'Tap to record voice in your language',
-                              style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.onSurfaceVariant,
+                              ),
                             ),
                           ],
                         ),
@@ -224,7 +268,8 @@ class CitizenHomeScreen extends StatelessWidget {
                     ),
                   ),
                   TextButton(
-                    onPressed: () => Navigator.pushNamed(context, AppRoutes.complaintList),
+                    onPressed: () =>
+                        Navigator.pushNamed(context, AppRoutes.complaintList),
                     child: const Text('View All My Reports →'),
                   ),
                 ],
@@ -242,16 +287,26 @@ class CitizenHomeScreen extends StatelessWidget {
                   ),
                   child: const Column(
                     children: [
-                      Icon(Icons.inbox_outlined, size: 40, color: AppColors.onSurfaceMuted),
+                      Icon(
+                        Icons.inbox_outlined,
+                        size: 40,
+                        color: AppColors.onSurfaceMuted,
+                      ),
                       SizedBox(height: 10),
                       Text(
                         'No complaints reported yet',
-                        style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.onSurface),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.onSurface,
+                        ),
                       ),
                       SizedBox(height: 4),
                       Text(
                         'Tap the blue button above to report civic issues.',
-                        style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.onSurfaceVariant,
+                        ),
                         textAlign: TextAlign.center,
                       ),
                     ],
@@ -261,7 +316,9 @@ class CitizenHomeScreen extends StatelessWidget {
                 ListView.builder(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  itemCount: userComplaints.length > 3 ? 3 : userComplaints.length,
+                  itemCount: userComplaints.length > 3
+                      ? 3
+                      : userComplaints.length,
                   itemBuilder: (context, index) {
                     return ComplaintCard(complaint: userComplaints[index]);
                   },
@@ -301,7 +358,8 @@ class CitizenHomeScreen extends StatelessWidget {
         onTap: (index) {
           if (index == 1) Navigator.pushNamed(context, AppRoutes.geoTagCamera);
           if (index == 2) Navigator.pushNamed(context, AppRoutes.complaintList);
-          if (index == 3) Navigator.pushNamed(context, AppRoutes.citizenProfile);
+          if (index == 3)
+            Navigator.pushNamed(context, AppRoutes.citizenProfile);
         },
       ),
     );

@@ -4,6 +4,7 @@ import 'package:geo_tag_camera/app/routes.dart';
 import 'package:geo_tag_camera/app/theme.dart';
 import 'package:geo_tag_camera/core/constants/app_constants.dart';
 import 'package:geo_tag_camera/features/auth/services/auth_service.dart';
+import 'package:geo_tag_camera/features/admin/services/dashboard_metrics.dart';
 import 'package:geo_tag_camera/features/complaints/services/complaint_service.dart';
 
 /// Admin Dashboard Screen — Overview of all municipal complaints, status metrics, and department routing.
@@ -15,21 +16,7 @@ class AdminDashboardScreen extends StatelessWidget {
     final authService = Provider.of<AuthService>(context);
     final complaintService = Provider.of<ComplaintService>(context);
 
-    final allComplaints = complaintService.complaints;
-
-    final totalCount = allComplaints.length;
-    final pendingCount = allComplaints
-        .where((c) =>
-            c.status == ComplaintStatus.submitted ||
-            c.status == ComplaintStatus.aiAnalyzed ||
-            c.status == ComplaintStatus.underReview)
-        .length;
-    final assignedCount = allComplaints
-        .where((c) => c.status == ComplaintStatus.assigned || c.status == ComplaintStatus.inProgress)
-        .length;
-    final resolvedCount = allComplaints
-        .where((c) => c.status == ComplaintStatus.resolved || c.status == ComplaintStatus.closed)
-        .length;
+    final m = DashboardMetrics.from(complaintService);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -103,14 +90,20 @@ class AdminDashboardScreen extends StatelessWidget {
             // Live Metrics Row
             Row(
               children: [
-                _AdminStatCard('Total', '$totalCount', AppColors.info, Icons.inbox_rounded),
+                _AdminStatCard('Issues', '${m.totalIssues}', AppColors.info, Icons.inbox_rounded),
                 const SizedBox(width: 10),
-                _AdminStatCard('Pending', '$pendingCount', AppColors.warning, Icons.pending_actions_rounded),
+                _AdminStatCard('Pending', '${m.pending}', AppColors.warning, Icons.pending_actions_rounded),
                 const SizedBox(width: 10),
-                _AdminStatCard('Assigned', '$assignedCount', AppColors.accent, Icons.engineering_rounded),
+                _AdminStatCard('Active', '${m.active}', AppColors.accent, Icons.engineering_rounded),
                 const SizedBox(width: 10),
-                _AdminStatCard('Resolved', '$resolvedCount', AppColors.success, Icons.task_alt_rounded),
+                _AdminStatCard('Resolved', '${m.resolved}', AppColors.success, Icons.task_alt_rounded),
               ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              '${m.totalReports} citizen reports • ${m.duplicateReports} duplicates merged • '
+              'avg response ${formatDuration(m.avgResponse)} • avg resolution ${formatDuration(m.avgResolution)}',
+              style: const TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant),
             ),
 
             const SizedBox(height: 24),
@@ -128,16 +121,24 @@ class AdminDashboardScreen extends StatelessWidget {
             const SizedBox(height: 12),
 
             _adminTile(
-              'All Complaints Directory',
-              'View, filter, and assign field officers',
+              'Work Requests',
+              'One per issue • report counts • assign in-charges',
               Icons.list_alt_rounded,
               AppRoutes.adminComplaints,
               context,
             ),
             const SizedBox(height: 10),
             _adminTile(
+              'Review Queue${m.awaitingReview > 0 ? ' (${m.awaitingReview})' : ''}',
+              'Verify suspected duplicates and uncertain AI categories',
+              Icons.fact_check_outlined,
+              AppRoutes.reviewQueue,
+              context,
+            ),
+            const SizedBox(height: 10),
+            _adminTile(
               'Geographic Map View',
-              'Plot complaint coordinates on municipal map',
+              'Street map with filters by category, status, department',
               Icons.map_rounded,
               AppRoutes.complaintMap,
               context,
@@ -145,7 +146,7 @@ class AdminDashboardScreen extends StatelessWidget {
             const SizedBox(height: 10),
             _adminTile(
               'Analytics & Performance',
-              'Resolution times and departmental breakdown',
+              'Response / resolution times, trends, departments',
               Icons.bar_chart_rounded,
               AppRoutes.analytics,
               context,
@@ -165,7 +166,7 @@ class AdminDashboardScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'Active Departments',
+                    'Departments (open / total)',
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
@@ -173,10 +174,10 @@ class AdminDashboardScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  _deptRow(Department.sanitation, Icons.cleaning_services_outlined, AppColors.accent),
-                  _deptRow(Department.road, Icons.add_road_rounded, AppColors.warning),
-                  _deptRow(Department.water, Icons.water_drop_outlined, AppColors.info),
-                  _deptRow(Department.electricity, Icons.lightbulb_outline_rounded, AppColors.secondary),
+                  if (m.departments.isEmpty)
+                    const Text('No complaints yet.', style: TextStyle(fontSize: 13))
+                  else
+                    ...m.departments.map((d) => _deptRow(d)),
                 ],
               ),
             ),
@@ -204,7 +205,7 @@ class AdminDashboardScreen extends StatelessWidget {
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         leading: CircleAvatar(
-          backgroundColor: AppColors.primary.withOpacity(0.1),
+          backgroundColor: AppColors.primary.withValues(alpha: 0.1),
           child: Icon(icon, color: AppColors.primary, size: 24),
         ),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
@@ -215,23 +216,23 @@ class AdminDashboardScreen extends StatelessWidget {
     );
   }
 
-  Widget _deptRow(String name, IconData icon, Color color) {
+  Widget _deptRow(DepartmentStats d) {
+    final color = d.open > 0 ? AppColors.warning : AppColors.success;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: color),
+          Icon(Icons.apartment_rounded, size: 18, color: color),
           const SizedBox(width: 10),
-          Text(name, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
-          const Spacer(),
+          Expanded(child: Text(d.department, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500))),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
             decoration: BoxDecoration(
-              color: color.withOpacity(0.1),
+              color: color.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
-              'Active',
+              '${d.open} open / ${d.total}',
               style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: color),
             ),
           ),
@@ -255,9 +256,9 @@ class _AdminStatCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: color.withOpacity(0.08),
+          color: color.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: color.withOpacity(0.25)),
+          border: Border.all(color: color.withValues(alpha: 0.25)),
         ),
         child: Column(
           children: [

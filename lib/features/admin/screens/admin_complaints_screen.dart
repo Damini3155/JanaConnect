@@ -5,11 +5,12 @@ import 'package:geo_tag_camera/app/theme.dart';
 import 'package:geo_tag_camera/core/constants/app_constants.dart';
 import 'package:geo_tag_camera/core/constants/staff_directory.dart';
 import 'package:geo_tag_camera/core/widgets/custom_error_widget.dart';
+import 'package:geo_tag_camera/features/admin/widgets/assign_dialog.dart';
 import 'package:geo_tag_camera/features/complaints/services/complaint_service.dart';
-import 'package:geo_tag_camera/features/complaints/widgets/complaint_card.dart';
+import 'package:geo_tag_camera/features/complaints/widgets/master_card.dart';
 
-/// Admin Complaints Screen
-/// Admin portal to search, inspect, filter, and assign field workers to complaints.
+/// Admin list of master complaints (one per physical issue) with report
+/// counts, search and status / category / department filters.
 class AdminComplaintsScreen extends StatefulWidget {
   const AdminComplaintsScreen({super.key});
 
@@ -18,243 +19,144 @@ class AdminComplaintsScreen extends StatefulWidget {
 }
 
 class _AdminComplaintsScreenState extends State<AdminComplaintsScreen> {
-  String? _selectedStatusFilter;
-  String _searchQuery = '';
+  String? _status;
+  String? _category;
+  String? _department;
+  String _query = '';
 
-  void _showAssignWorkerDialog(BuildContext context, String complaintId) {
-    final complaintService = Provider.of<ComplaintService>(context, listen: false);
-    final complaint = complaintService.complaints
-        .where((c) => c.complaintId == complaintId)
-        .firstOrNull;
-
-    // Pre-select the department the AI routed this complaint to.
-    String selectedDept = complaint?.assignment?.department ?? Department.general;
-    if (!StaffDirectory.departments.contains(selectedDept)) {
-      selectedDept = Department.general;
-    }
-    StaffMember? selectedStaff = StaffDirectory.byId(complaint?.assignment?.workerId) ??
-        StaffDirectory.forDepartment(selectedDept).firstOrNull;
-
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) {
-          final staffInDept = StaffDirectory.forDepartment(selectedDept);
-          return AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            title: const Row(
-              children: [
-                Icon(Icons.engineering_rounded, color: AppColors.primary),
-                SizedBox(width: 8),
-                Expanded(child: Text('Assign In-charge')),
-              ],
-            ),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Department', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                  const SizedBox(height: 6),
-                  DropdownButtonFormField<String>(
-                    initialValue: selectedDept,
-                    isExpanded: true,
-                    items: StaffDirectory.departments
-                        .map((d) => DropdownMenuItem(value: d, child: Text(d, overflow: TextOverflow.ellipsis)))
-                        .toList(),
-                    onChanged: (val) {
-                      if (val == null) return;
-                      setDialogState(() {
-                        selectedDept = val;
-                        selectedStaff = StaffDirectory.forDepartment(val).firstOrNull;
-                      });
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  const Text('Department In-charge', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                  const SizedBox(height: 6),
-                  RadioGroup<String>(
-                    groupValue: selectedStaff?.id,
-                    onChanged: (id) => setDialogState(() => selectedStaff = StaffDirectory.byId(id)),
-                    child: Column(
-                      children: staffInDept
-                          .map(
-                            (s) => RadioListTile<String>(
-                              value: s.id,
-                              contentPadding: EdgeInsets.zero,
-                              dense: true,
-                              title: Text(s.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                              subtitle: Text('${s.designation} • ${s.id}\n📞 ${s.phone}'),
-                              isThreeLine: true,
-                            ),
-                          )
-                          .toList(),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Cancel'),
-              ),
-              ElevatedButton(
-                onPressed: selectedStaff == null
-                    ? null
-                    : () async {
-                        final staff = selectedStaff!;
-                        await complaintService.assignWorker(
-                          complaintId: complaintId,
-                          department: selectedDept,
-                          workerId: staff.id,
-                          workerName: staff.name,
-                          assignedBy: 'Admin',
-                        );
-                        if (ctx.mounted) Navigator.pop(ctx);
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Assigned to ${staff.name} (${staff.department})')),
-                          );
-                        }
-                      },
-                child: const Text('Assign'),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
+  static const _statusFilters = [
+    ComplaintStatus.submitted,
+    ComplaintStatus.assigned,
+    ComplaintStatus.inProgress,
+    ComplaintStatus.resolved,
+    ComplaintStatus.rejected,
+  ];
 
   @override
   Widget build(BuildContext context) {
-    final complaintService = Provider.of<ComplaintService>(context);
-    var list = complaintService.complaints;
-
-    if (_selectedStatusFilter != null) {
-      list = list.where((c) => c.status == _selectedStatusFilter).toList();
-    }
-
-    if (_searchQuery.isNotEmpty) {
-      list = list
-          .where((c) =>
-              c.title.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-              c.location.address.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-              c.complaintId.toLowerCase().contains(_searchQuery.toLowerCase()))
-          .toList();
-    }
+    final service = Provider.of<ComplaintService>(context);
+    final q = _query.toLowerCase();
+    final list = service.masters.where((m) {
+      if (_status != null && m.status != _status) return false;
+      if (_category != null && m.category != _category) return false;
+      if (_department != null && m.department != _department) return false;
+      if (q.isNotEmpty &&
+          !m.title.toLowerCase().contains(q) &&
+          !m.location.address.toLowerCase().contains(q) &&
+          !m.masterId.toLowerCase().contains(q) &&
+          !m.complaintIds.any((id) => id.toLowerCase().contains(q))) {
+        return false;
+      }
+      return true;
+    }).toList();
+    final reviewCount = service.pendingDuplicateReview.length + service.pendingClassificationReview.length;
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('All Complaints Directory'),
+        title: const Text('Work Requests'),
+        actions: [
+          IconButton(
+            tooltip: 'Map',
+            icon: const Icon(Icons.map_outlined),
+            onPressed: () => Navigator.pushNamed(context, AppRoutes.complaintMap),
+          ),
+        ],
       ),
       body: SafeArea(
         child: Column(
           children: [
-            // Search & Filter Bar
             Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  TextField(
-                    onChanged: (val) => setState(() => _searchQuery = val),
-                    decoration: const InputDecoration(
-                      hintText: 'Search by ID, title, or location...',
-                      prefixIcon: Icon(Icons.search_rounded),
-                    ),
-                  ),
-
-                  const SizedBox(height: 12),
-
-                  // Filter Chips
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        FilterChip(
-                          label: const Text('All'),
-                          selected: _selectedStatusFilter == null,
-                          onSelected: (_) => setState(() => _selectedStatusFilter = null),
-                        ),
-                        const SizedBox(width: 8),
-                        FilterChip(
-                          label: const Text('Submitted'),
-                          selected: _selectedStatusFilter == ComplaintStatus.submitted,
-                          onSelected: (_) => setState(() => _selectedStatusFilter = ComplaintStatus.submitted),
-                        ),
-                        const SizedBox(width: 8),
-                        FilterChip(
-                          label: const Text('Assigned'),
-                          selected: _selectedStatusFilter == ComplaintStatus.assigned,
-                          onSelected: (_) => setState(() => _selectedStatusFilter = ComplaintStatus.assigned),
-                        ),
-                        const SizedBox(width: 8),
-                        FilterChip(
-                          label: const Text('In Progress'),
-                          selected: _selectedStatusFilter == ComplaintStatus.inProgress,
-                          onSelected: (_) => setState(() => _selectedStatusFilter = ComplaintStatus.inProgress),
-                        ),
-                        const SizedBox(width: 8),
-                        FilterChip(
-                          label: const Text('Resolved'),
-                          selected: _selectedStatusFilter == ComplaintStatus.resolved,
-                          onSelected: (_) => setState(() => _selectedStatusFilter = ComplaintStatus.resolved),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: TextField(
+                onChanged: (v) => setState(() => _query = v),
+                decoration: const InputDecoration(
+                  hintText: 'Search by WR / complaint ID, title, location...',
+                  prefixIcon: Icon(Icons.search_rounded),
+                  isDense: true,
+                ),
               ),
             ),
-
-            // Complaints List
+            if (reviewCount > 0)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                child: Material(
+                  color: AppColors.warningLight,
+                  borderRadius: BorderRadius.circular(12),
+                  child: ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.pending_actions, color: AppColors.warning),
+                    title: Text('$reviewCount report(s) waiting for review',
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: const Text('Suspected duplicates / uncertain AI category'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.pushNamed(context, AppRoutes.reviewQueue),
+                  ),
+                ),
+              ),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: Row(children: [
+                _chip('All', _status == null, () => setState(() => _status = null)),
+                ..._statusFilters.map((s) =>
+                    _chip(ComplaintStatus.displayName(s), _status == s, () => setState(() => _status = s))),
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(children: [
+                Expanded(
+                  child: _dropdown<String>(
+                    hint: 'All categories',
+                    value: _category,
+                    items: ComplaintCategory.all,
+                    label: (c) => '${ComplaintCategory.emoji(c)} ${ComplaintCategory.displayName(c)}',
+                    onChanged: (v) => setState(() => _category = v),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _dropdown<String>(
+                    hint: 'All departments',
+                    value: _department,
+                    items: StaffDirectory.departments,
+                    label: (d) => d.replaceAll(' Department', ''),
+                    onChanged: (v) => setState(() => _department = v),
+                  ),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 8),
             Expanded(
               child: list.isEmpty
                   ? EmptyStateWidget(
-                      title: 'No complaints found',
-                      subtitle: _searchQuery.isNotEmpty || _selectedStatusFilter != null
-                          ? 'Try clearing your filters or search terms.'
-                          : 'No citizen complaints in the system yet.',
+                      title: 'No work requests',
+                      subtitle: service.masters.isEmpty
+                          ? 'No citizen complaints in the system yet.'
+                          : 'Try clearing your filters or search terms.',
                       icon: Icons.inbox_outlined,
                     )
                   : ListView.builder(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       itemCount: list.length,
-                      itemBuilder: (context, index) {
-                        final complaint = list[index];
-                        return Column(
-                          children: [
-                            ComplaintCard(
-                              complaint: complaint,
-                              onTap: () => Navigator.pushNamed(
-                                context,
-                                AppRoutes.complaintDetail,
-                                arguments: complaint.complaintId,
-                              ),
-                            ),
-                            // Quick Admin Assign Bar
-                            if (complaint.status == ComplaintStatus.submitted ||
-                                complaint.status == ComplaintStatus.aiAnalyzed ||
-                                complaint.status == ComplaintStatus.underReview) ...[
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 14),
-                                child: Align(
+                      itemBuilder: (context, i) {
+                        final m = list[i];
+                        return MasterCard(
+                          master: m,
+                          photoPath: service.complaintById(m.primaryComplaintId)?.images.geoTaggedUrl,
+                          onTap: () => Navigator.pushNamed(context, AppRoutes.masterDetail, arguments: m.masterId),
+                          footer: m.isOpen && m.assignment?.workerId == null
+                              ? Align(
                                   alignment: Alignment.centerRight,
                                   child: OutlinedButton.icon(
-                                    onPressed: () => _showAssignWorkerDialog(context, complaint.complaintId),
+                                    onPressed: () => showAssignDialog(context, m),
                                     icon: const Icon(Icons.engineering_rounded, size: 16),
-                                    label: const Text('Assign Field Worker', style: TextStyle(fontSize: 12)),
-                                    style: OutlinedButton.styleFrom(
-                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                      visualDensity: VisualDensity.compact,
-                                    ),
+                                    label: const Text('Assign In-charge', style: TextStyle(fontSize: 12)),
+                                    style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
                                   ),
-                                ),
-                              ),
-                            ],
-                          ],
+                                )
+                              : null,
                         );
                       },
                     ),
@@ -262,6 +164,31 @@ class _AdminComplaintsScreenState extends State<AdminComplaintsScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _chip(String label, bool selected, VoidCallback onTap) => Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: FilterChip(label: Text(label), selected: selected, onSelected: (_) => onTap()),
+      );
+
+  Widget _dropdown<T>({
+    required String hint,
+    required T? value,
+    required List<T> items,
+    required String Function(T) label,
+    required ValueChanged<T?> onChanged,
+  }) {
+    return DropdownButtonFormField<T?>(
+      initialValue: value,
+      isExpanded: true,
+      decoration: const InputDecoration(isDense: true, contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10)),
+      items: [
+        DropdownMenuItem<T?>(value: null, child: Text(hint, style: const TextStyle(fontSize: 13))),
+        ...items.map((i) => DropdownMenuItem<T?>(
+            value: i, child: Text(label(i), overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)))),
+      ],
+      onChanged: onChanged,
     );
   }
 }

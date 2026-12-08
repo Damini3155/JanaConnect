@@ -66,3 +66,11 @@ android/app/build/
 
 # Built APKs for sharing
 *.apk
+
+# ML (pothole model): keep code + weights/best.pt, not data/venv/runs
+ml/.venv/
+ml/pothole/runs/
+ml/pothole/data/
+*.cache
+__pycache__/
+ml/pothole/yolo11*.pt

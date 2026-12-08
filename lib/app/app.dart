@@ -20,6 +20,8 @@ import 'package:geo_tag_camera/features/admin/screens/admin_dashboard_screen.dar
 import 'package:geo_tag_camera/features/admin/screens/admin_complaints_screen.dart';
 import 'package:geo_tag_camera/features/admin/screens/complaint_map_screen.dart';
 import 'package:geo_tag_camera/features/admin/screens/analytics_screen.dart';
+import 'package:geo_tag_camera/features/admin/screens/review_queue_screen.dart';
+import 'package:geo_tag_camera/features/complaints/screens/master_detail_screen.dart';
 import 'package:geo_tag_camera/features/worker/screens/worker_home_screen.dart';
 import 'package:geo_tag_camera/features/worker/screens/assigned_complaints_screen.dart';
 
@@ -133,6 +135,12 @@ Route<dynamic> _generateRoute(
 
     case AppRoutes.analytics:
       return _slideRoute(const AnalyticsScreen(), settings);
+
+    case AppRoutes.reviewQueue:
+      return _slideRoute(const ReviewQueueScreen(), settings);
+
+    case AppRoutes.masterDetail:
+      return _slideRoute(MasterDetailScreen(masterId: settings.arguments as String? ?? ''), settings);
 
     // ── Worker ────────────────────────────────────────────────────────────────
     case AppRoutes.workerHome:
