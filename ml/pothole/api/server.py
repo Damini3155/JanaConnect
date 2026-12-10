@@ -47,7 +47,8 @@ def _warm_up() -> None:
 @app.get("/health")
 def health() -> dict:
     d = detector()
-    return {"status": "ok", "model_version": d.version, "confidence_threshold": d.conf}
+    return {"status": "ok", "model_version": d.version, "confidence_threshold": d.conf,
+            "auto_accept_confidence": d.auto_accept}
 
 
 @app.post("/v1/pothole/detect")

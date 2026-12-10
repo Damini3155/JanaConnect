@@ -44,6 +44,12 @@ class PotholeDetection {
   final String severityMethod;
   final List<String> notes;
 
+  /// Confidence at or above which a pothole may be registered automatically
+  /// (chosen on the validation set; shipped with the model).
+  final double autoAcceptConfidence;
+
+  bool get isConfident => detected && maxConfidence >= autoAcceptConfidence;
+
   const PotholeDetection({
     required this.detected,
     required this.totalPotholes,
@@ -55,6 +61,7 @@ class PotholeDetection {
     required this.modelVersion,
     this.severityMethod = 'heuristic-v1',
     this.notes = const [],
+    this.autoAcceptConfidence = 0.5,
   });
 
   factory PotholeDetection.fromMap(Map<String, dynamic> m) {
@@ -73,6 +80,7 @@ class PotholeDetection {
       modelVersion: m['model_version'] as String? ?? 'unknown',
       severityMethod: m['severity_method'] as String? ?? 'heuristic-v1',
       notes: List<String>.from(m['notes'] as List? ?? const []),
+      autoAcceptConfidence: (m['auto_accept_confidence'] as num?)?.toDouble() ?? 0.5,
     );
   }
 
@@ -88,5 +96,6 @@ class PotholeDetection {
         'model_version': modelVersion,
         'severity_method': severityMethod,
         'notes': notes,
+        'auto_accept_confidence': autoAcceptConfidence,
       };
 }

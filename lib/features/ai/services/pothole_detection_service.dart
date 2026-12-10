@@ -8,29 +8,39 @@ import 'package:geo_tag_camera/features/ai/models/pothole_detection.dart';
 
 /// Client for the pothole inference API (ml/pothole/api/server.py).
 ///
-/// Returns null when the API is not configured, unreachable or fails, so
-/// the existing classification workflow continues unchanged.
+/// Tries each configured base URL in order and remembers the one that worked.
+/// Returns null when the API is not configured, unreachable or fails, so the
+/// existing classification workflow continues unchanged.
 class PotholeDetectionService {
   final http.Client _client;
   PotholeDetectionService({http.Client? client}) : _client = client ?? http.Client();
 
-  bool get isConfigured => ApiConstants.potholeApiUrl.isNotEmpty;
+  static String? _workingUrl;
+
+  bool get isConfigured => ApiConstants.potholeApiUrls.isNotEmpty;
 
   Future<PotholeDetection?> detect(String imagePath) async {
     if (!isConfigured || imagePath.isEmpty || !File(imagePath).existsSync()) return null;
-    try {
-      final req = http.MultipartRequest('POST', Uri.parse('${ApiConstants.potholeApiUrl}/v1/pothole/detect'))
-        ..files.add(await http.MultipartFile.fromPath('image', imagePath));
-      final streamed = await _client.send(req).timeout(ApiConstants.potholeApiTimeout);
-      final body = await streamed.stream.bytesToString();
-      if (streamed.statusCode != 200) {
-        debugPrint('Pothole API ${streamed.statusCode}: $body');
-        return null;
+    final urls = [
+      if (_workingUrl != null) _workingUrl!,
+      ...ApiConstants.potholeApiUrls.where((u) => u != _workingUrl),
+    ];
+    for (final base in urls) {
+      try {
+        final req = http.MultipartRequest('POST', Uri.parse('$base/v1/pothole/detect'))
+          ..files.add(await http.MultipartFile.fromPath('image', imagePath));
+        final streamed = await _client.send(req).timeout(ApiConstants.potholeApiTimeout);
+        final body = await streamed.stream.bytesToString();
+        if (streamed.statusCode != 200) {
+          debugPrint('Pothole API $base -> ${streamed.statusCode}: $body');
+          continue;
+        }
+        _workingUrl = base;
+        return PotholeDetection.fromMap(jsonDecode(body) as Map<String, dynamic>);
+      } catch (e) {
+        debugPrint('Pothole API $base unavailable: $e');
       }
-      return PotholeDetection.fromMap(jsonDecode(body) as Map<String, dynamic>);
-    } catch (e) {
-      debugPrint('Pothole API unavailable: $e');
-      return null;
     }
+    return null;
   }
 }

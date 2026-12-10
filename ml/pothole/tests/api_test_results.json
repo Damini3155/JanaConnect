@@ -1,0 +1,194 @@
+{
+  "one_pothole": {
+    "detected": true,
+    "category": "POTHOLE",
+    "total_potholes": 1,
+    "overall_severity": "MEDIUM",
+    "max_confidence": 0.717,
+    "notes": [],
+    "detections": [
+      {
+        "confidence": 0.717,
+        "severity": "MEDIUM",
+        "severity_confidence": 0.46,
+        "bounding_box": [
+          184,
+          476,
+          232,
+          505
+        ]
+      }
+    ],
+    "ground_truth_potholes": 1,
+    "image": "Japan_Japan_000683.jpg",
+    "matches_ground_truth_presence": true
+  },
+  "multiple_potholes": {
+    "detected": true,
+    "category": "POTHOLE",
+    "total_potholes": 2,
+    "overall_severity": "LOW",
+    "max_confidence": 0.41,
+    "notes": [],
+    "detections": [
+      {
+        "confidence": 0.41,
+        "severity": "LOW",
+        "severity_confidence": 0.65,
+        "bounding_box": [
+          502,
+          494,
+          552,
+          521
+        ]
+      },
+      {
+        "confidence": 0.221,
+        "severity": "LOW",
+        "severity_confidence": 0.38,
+        "bounding_box": [
+          3,
+          473,
+          185,
+          524
+        ]
+      }
+    ],
+    "ground_truth_potholes": 7,
+    "image": "India_India_000994.jpg",
+    "matches_ground_truth_presence": true
+  },
+  "no_pothole": {
+    "detected": false,
+    "category": null,
+    "total_potholes": 0,
+    "overall_severity": null,
+    "max_confidence": 0.0,
+    "notes": [],
+    "detections": [],
+    "ground_truth_potholes": 0,
+    "image": "China_MotorBike_China_MotorBike_000229.jpg",
+    "matches_ground_truth_presence": true
+  },
+  "no_pothole_2": {
+    "detected": false,
+    "category": null,
+    "total_potholes": 0,
+    "overall_severity": null,
+    "max_confidence": 0.0,
+    "notes": [],
+    "detections": [],
+    "ground_truth_potholes": 0,
+    "image": "India_India_009707.jpg",
+    "matches_ground_truth_presence": true
+  },
+  "small_pothole": {
+    "detected": true,
+    "category": "POTHOLE",
+    "total_potholes": 1,
+    "overall_severity": "LOW",
+    "max_confidence": 0.205,
+    "notes": [],
+    "detections": [
+      {
+        "confidence": 0.205,
+        "severity": "LOW",
+        "severity_confidence": 0.49,
+        "bounding_box": [
+          308,
+          423,
+          352,
+          444
+        ]
+      }
+    ],
+    "ground_truth_potholes": 1,
+    "image": "Czech_Czech_003095.jpg",
+    "matches_ground_truth_presence": true
+  },
+  "large_pothole": {
+    "detected": true,
+    "category": "POTHOLE",
+    "total_potholes": 2,
+    "overall_severity": "MEDIUM",
+    "max_confidence": 0.542,
+    "notes": [],
+    "detections": [
+      {
+        "confidence": 0.542,
+        "severity": "MEDIUM",
+        "severity_confidence": 0.63,
+        "bounding_box": [
+          529,
+          545,
+          711,
+          641
+        ]
+      },
+      {
+        "confidence": 0.289,
+        "severity": "LOW",
+        "severity_confidence": 0.5,
+        "bounding_box": [
+          430,
+          445,
+          531,
+          512
+        ]
+      }
+    ],
+    "ground_truth_potholes": 1,
+    "image": "India_India_005446.jpg",
+    "matches_ground_truth_presence": true
+  },
+  "one_pothole_blur": {
+    "detected": true,
+    "category": "POTHOLE",
+    "total_potholes": 1,
+    "overall_severity": "LOW",
+    "max_confidence": 0.417,
+    "notes": [
+      "blurry"
+    ],
+    "detections": [
+      {
+        "confidence": 0.417,
+        "severity": "LOW",
+        "severity_confidence": 0.54,
+        "bounding_box": [
+          183,
+          473,
+          233,
+          505
+        ]
+      }
+    ],
+    "ground_truth_potholes": 1,
+    "matches_ground_truth_presence": true
+  },
+  "one_pothole_lowlight": {
+    "detected": true,
+    "category": "POTHOLE",
+    "total_potholes": 1,
+    "overall_severity": "LOW",
+    "max_confidence": 0.68,
+    "notes": [
+      "low_light"
+    ],
+    "detections": [
+      {
+        "confidence": 0.68,
+        "severity": "LOW",
+        "severity_confidence": 0.54,
+        "bounding_box": [
+          184,
+          476,
+          231,
+          504
+        ]
+      }
+    ],
+    "ground_truth_potholes": 1,
+    "matches_ground_truth_presence": true
+  }
+}

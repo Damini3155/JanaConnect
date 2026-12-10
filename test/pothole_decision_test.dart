@@ -16,6 +16,7 @@ Map<String, dynamic> apiJson({required List<Map<String, dynamic>> dets, String? 
       'model_version': 'test',
       'severity_method': 'heuristic-v1',
       'notes': <String>[],
+      'auto_accept_confidence': 0.5,
     };
 
 Map<String, dynamic> det(double c, String sev) =>
@@ -58,6 +59,20 @@ void main() {
     final d = decide(PotholeDetection.fromMap(
         apiJson(dets: [det(0.9, 'HIGH'), det(0.8, 'HIGH'), det(0.7, 'LOW')], overall: 'HIGH')));
     expect(d.priority, ComplaintPriority.critical);
+  });
+
+  test('possible pothole on a photo the classifier calls garbage keeps garbage, goes to review', () {
+    final d = decide(PotholeDetection.fromMap(apiJson(dets: [det(0.3, 'LOW')], overall: 'LOW')),
+        cat: ComplaintCategory.garbageWaste, conf: 0.85);
+    expect(d.category, ComplaintCategory.garbageWaste);
+    expect(d.needsReview, isTrue);
+    expect(d.priority, isNull);
+  });
+
+  test('auto-accept threshold comes from the model', () {
+    final m = apiJson(dets: [det(0.6, 'LOW')], overall: 'LOW')..['auto_accept_confidence'] = 0.7;
+    final d = decide(PotholeDetection.fromMap(m));
+    expect(d.needsReview, isTrue); // 0.6 < 0.7: possible, not confident
   });
 
   test('weak detection goes to admin review', () {

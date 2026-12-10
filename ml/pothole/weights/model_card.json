@@ -1,0 +1,14 @@
+{
+  "model_version": "pothole-yolo11s-rdd2022-20261209-ms",
+  "classes": [
+    "pothole"
+  ],
+  "source_dataset": "RDD2022 (D40 only)",
+  "inference_scales": [
+    1.0,
+    0.4
+  ],
+  "recommended_confidence": 0.25,
+  "auto_accept_confidence": 0.55,
+  "severity_method": "heuristic-v1 (not trained; RDD2022 has no severity labels)"
+}

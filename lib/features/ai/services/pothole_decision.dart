@@ -22,17 +22,16 @@ class PotholeDecision {
     required this.note,
   });
 
-  /// Below this the model's "pothole" is treated as uncertain -> admin review.
-  static const double strongDetection = 0.50;
-
-  /// Rules:
+  /// Rules (thresholds come with the model, chosen on its validation set):
   ///  * no model result (API off / unreachable) -> existing workflow unchanged
-  ///  * pothole detected -> category Road Damage / Pothole, priority from the
-  ///    estimated severity; review if the detection is weak or the citizen /
+  ///  * confident pothole (>= auto-accept threshold) -> Road Damage / Pothole,
+  ///    priority from estimated severity; review only if the citizen or the
   ///    classifier clearly said something else
-  ///  * no pothole detected -> never auto-registered as a pothole: other
-  ///    categories continue unchanged; a "road damage" guess from text /
-  ///    Gemini goes to admin review (it may be a crack or a false report)
+  ///  * possible pothole (detected, below auto-accept) -> never auto-accepted:
+  ///    goes to admin review. Category becomes Road Damage only if nothing
+  ///    else specific was found; otherwise the existing category is kept
+  ///  * no pothole -> never registered as a pothole; a "road damage" guess
+  ///    from text / Gemini goes to admin review (may be a crack or wrong)
   static PotholeDecision apply({
     required String category,
     required double confidence,
@@ -53,11 +52,10 @@ class PotholeDecision {
 
     if (pothole.detected) {
       final agrees = category == ComplaintCategory.roadDamage;
-      final citizenDisagrees = citizenCategory != null &&
+      final citizenSaysOther = citizenCategory != null &&
           citizenCategory != ComplaintCategory.other &&
           citizenCategory != ComplaintCategory.roadDamage;
-      final classifierDisagrees = !agrees && category != ComplaintCategory.other && confidence >= 0.70;
-      final weak = pothole.maxConfidence < strongDetection;
+      final classifierSaysOther = !agrees && category != ComplaintCategory.other && confidence >= 0.70;
 
       final sev = pothole.overallSeverity ?? 'LOW';
       final many = pothole.totalPotholes >= 3;
@@ -68,15 +66,29 @@ class PotholeDecision {
       };
       final score = (switch (sev) { 'HIGH' => 8, 'MEDIUM' => 6, _ => 3 } + (many ? 1 : 0)).clamp(1, 10);
 
+      if (pothole.isConfident) {
+        return PotholeDecision(
+          category: ComplaintCategory.roadDamage,
+          confidence: double.parse(
+              (agrees ? (pothole.maxConfidence + 0.05).clamp(0.0, 0.99) : pothole.maxConfidence).toStringAsFixed(2)),
+          needsReview: citizenSaysOther || classifierSaysOther,
+          source: 'pothole_model+$source',
+          priority: priority,
+          severityScore: score,
+          note: '${pothole.totalPotholes} pothole(s), severity $sev',
+        );
+      }
+
+      // Possible pothole: admin decides.
+      final keepExisting = classifierSaysOther || citizenSaysOther;
       return PotholeDecision(
-        category: ComplaintCategory.roadDamage,
-        confidence: double.parse(
-            (agrees ? (pothole.maxConfidence + 0.05).clamp(0.0, 0.99) : pothole.maxConfidence).toStringAsFixed(2)),
-        needsReview: weak || citizenDisagrees || classifierDisagrees,
+        category: keepExisting ? category : ComplaintCategory.roadDamage,
+        confidence: keepExisting ? confidence : pothole.maxConfidence,
+        needsReview: true,
         source: 'pothole_model+$source',
-        priority: priority,
-        severityScore: score,
-        note: '${pothole.totalPotholes} pothole(s), severity $sev',
+        priority: keepExisting ? null : priority,
+        severityScore: keepExisting ? null : score,
+        note: 'Possible pothole (${(pothole.maxConfidence * 100).round()}%) — needs staff check',
       );
     }
 

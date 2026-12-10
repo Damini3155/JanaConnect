@@ -17,10 +17,17 @@ class ApiConstants {
   static const String googleMapsApiKey = 'YOUR_GOOGLE_MAPS_API_KEY_HERE';
 
   // ── Pothole detection model (ml/pothole) ───────────────────────────────────
-  /// Base URL of the pothole inference API, e.g. http://192.168.1.20:8000.
-  /// Set at build time: flutter build apk --dart-define=POTHOLE_API_URL=http://<pc-ip>:8000
+  /// Base URL(s) of the pothole inference API, comma-separated, tried in order.
+  /// Set at build time, e.g.
+  ///   flutter build apk --dart-define=POTHOLE_API_URL=http://127.0.0.1:8000,http://192.168.0.103:8000
+  /// 127.0.0.1 works over USB after `adb reverse tcp:8000 tcp:8000`.
   /// Empty = model not used; the app keeps its existing classification.
   static const String potholeApiUrl = String.fromEnvironment('POTHOLE_API_URL', defaultValue: '');
+  static List<String> get potholeApiUrls => potholeApiUrl
+      .split(',')
+      .map((u) => u.trim().replaceAll(RegExp(r'/+$'), ''))
+      .where((u) => u.isNotEmpty)
+      .toList();
   static const Duration potholeApiTimeout = Duration(seconds: 25);
 
   // ── AI Prompts ─────────────────────────────────────────────────────────────

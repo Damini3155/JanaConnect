@@ -13,9 +13,13 @@ ml/pothole/
 ├── scripts/evaluate.py      Precision / Recall / mAP@50 / mAP@50-95, threshold, robustness
 ├── tests/test_api.py        API tests on real held-out images
 ├── weights/best.pt          trained model
-├── weights/model_card.json  version + operating threshold (read by the API)
+├── weights/model_card.json  version + detection / auto-accept thresholds (read by the API)
 ├── weights/evaluation.json  full measured results
-└── EVALUATION.md            results summary (generated, never edited by hand)
+├── EVALUATION.md            results summary (generated, never edited by hand)
+├── tests/api_test_results.json  responses recorded by the API tests
+├── start_api.bat            start the API (double-click)
+├── scripts/keep_awake.py    keeps Windows awake until a given process ends
+└── scripts/resume_training.bat  continue training after an interruption
 ```
 
 ## How it connects to the app
@@ -34,9 +38,11 @@ Decision rules:
 | Model result | What the app does |
 |---|---|
 | API not configured or unreachable | Existing workflow, unchanged |
-| Pothole(s), confidence ≥ 0.50 | Category **Road Damage / Pothole**; priority from severity: LOW→low, MEDIUM→medium, HIGH→high, HIGH with 3+ potholes→critical |
-| Pothole(s), confidence < 0.50, or the citizen or classifier clearly disagrees | Same as above, but sent to the admin Review Queue |
-| No pothole | Never auto-registered as a pothole. Other categories continue as before. A "road damage" guess from text alone goes to review. |
+| Confident pothole: max confidence ≥ auto-accept threshold (**0.55**) | Category **Road Damage / Pothole**; priority from severity: LOW→low, MEDIUM→medium, HIGH→high, HIGH with 3+ potholes→critical. Admin review only if the citizen or classifier clearly said something else |
+| Possible pothole: detection threshold (**0.20**) ≤ confidence < 0.55 | Never auto-accepted; sent to the admin Review Queue. Becomes Road Damage only if nothing else specific was found; otherwise the existing category is kept |
+| No pothole | Never registered as a pothole. Other categories continue as before. A "road damage" guess from text alone goes to review. |
+
+Both thresholds are chosen on the validation split by `evaluate.py` and shipped in `weights/model_card.json`. The API returns them, so retraining can change them without an app update.
 
 API response (`POST /v1/pothole/detect`):
 
@@ -54,7 +60,9 @@ API response (`POST /v1/pothole/detect`):
   "image_width": 1280, "image_height": 960,
   "model_version": "pothole-yolo11s-rdd2022-YYYYMMDD",
   "severity_method": "heuristic-v1",
-  "confidence_threshold": 0.35,
+  "confidence_threshold": 0.2,
+  "auto_accept_confidence": 0.55,
+  "auto_accept": true,
   "inference_ms": 48,
   "notes": ["low_light"]
 }
@@ -74,16 +82,22 @@ The thresholds are hand-set and should be calibrated against engineers' ratings.
 
 ## Running the API
 
+Double-click `ml/pothole/start_api.bat`, or:
+
 ```bash
 cd ml/pothole
 ../.venv/Scripts/python -m uvicorn api.server:app --host 0.0.0.0 --port 8000
 ```
 
-Then build the app with the PC's local network IP. The phone and PC must be on the same Wi-Fi, and Windows Firewall must allow port 8000:
+The app accepts a comma-separated list of API addresses and uses the first that answers:
 
 ```bash
-flutter build apk --release --dart-define=POTHOLE_API_URL=http://192.168.1.20:8000
+flutter build apk --release --dart-define=POTHOLE_API_URL=http://127.0.0.1:8000,http://192.168.0.103:8000
 ```
+
+- **USB (no network setup):** connect the phone by USB, run `adb reverse tcp:8000 tcp:8000`, and the app reaches the PC at `127.0.0.1:8000`. Run the command again after every reconnect.
+- **Wi-Fi:** phone and PC on the same network. Windows must allow incoming connections to port 8000. On a network set to "Public" this needs the firewall prompt accepted, or the network switched to "Private".
+- If neither address answers, the app uses its existing classifier. Shared APKs on other people's phones do this until the API is hosted on a public server.
 
 Quick check from the PC:
 
